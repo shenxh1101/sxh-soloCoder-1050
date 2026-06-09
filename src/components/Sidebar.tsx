@@ -20,8 +20,10 @@ export default function Sidebar() {
   const [showAddTag, setShowAddTag] = useState(false)
   const [newTagName, setNewTagName] = useState('')
   const [selectedColor, setSelectedColor] = useState(TAG_COLORS[0])
+  const [selectedParentId, setSelectedParentId] = useState<string | null>(null)
   const [expandedFolders, setExpandedFolders] = useState<Set<string>>(new Set())
   const [expandedTags, setExpandedTags] = useState<Set<string>>(new Set())
+  const [contextTagId, setContextTagId] = useState<string | null>(null)
 
   const handleSelectFolder = async () => {
     if (!isElectron()) {
@@ -56,10 +58,31 @@ export default function Sidebar() {
 
   const handleAddTag = async () => {
     if (newTagName.trim()) {
-      await addTag(newTagName.trim(), null, selectedColor)
+      await addTag(newTagName.trim(), selectedParentId, selectedColor)
+      if (selectedParentId) {
+        setExpandedTags(prev => new Set(prev).add(selectedParentId))
+      }
       setNewTagName('')
+      setSelectedParentId(null)
       setShowAddTag(false)
+      setContextTagId(null)
     }
+  }
+
+  const handleAddChildTag = (parentId: string) => {
+    setSelectedParentId(parentId)
+    setNewTagName('')
+    setSelectedColor(TAG_COLORS[Math.floor(Math.random() * TAG_COLORS.length)])
+    setShowAddTag(true)
+    setContextTagId(parentId)
+  }
+
+  const openAddTagForm = () => {
+    setSelectedParentId(null)
+    setNewTagName('')
+    setSelectedColor(TAG_COLORS[0])
+    setShowAddTag(true)
+    setContextTagId(null)
   }
 
   const getChildTags = (parentId: string | null): Tag[] => {
@@ -84,7 +107,7 @@ export default function Sidebar() {
       return (
         <div key={tag.id}>
           <div
-            className={`flex items-center gap-2 px-3 py-2 cursor-pointer text-sm transition-colors ${
+            className={`flex items-center gap-2 px-3 py-2 cursor-pointer text-sm transition-colors group ${
               isSelected ? 'bg-primary-500/20 text-white' : 'hover:bg-dark-700 text-gray-300'
             }`}
             style={{ paddingLeft: `${depth * 16 + 12}px` }}
@@ -110,6 +133,16 @@ export default function Sidebar() {
             />
             <span className="flex-1 truncate">{tag.name}</span>
             <span className="text-xs text-gray-500">{getTagCount(tag.id)}</span>
+            <button
+              onClick={(e) => {
+                e.stopPropagation()
+                handleAddChildTag(tag.id)
+              }}
+              className="opacity-0 group-hover:opacity-100 text-xs text-gray-500 hover:text-primary-400 transition-opacity px-1"
+              title="添加子标签"
+            >
+              +
+            </button>
           </div>
           {hasChildren && isExpanded && renderTagTree(tag.id, depth + 1)}
         </div>
@@ -204,7 +237,7 @@ export default function Sidebar() {
               标签
             </h3>
             <button
-              onClick={() => setShowAddTag(true)}
+              onClick={openAddTagForm}
               className="text-xs text-primary-400 hover:text-primary-300"
             >
               + 添加
@@ -225,6 +258,21 @@ export default function Sidebar() {
                   if (e.key === 'Escape') setShowAddTag(false)
                 }}
               />
+              <div className="mb-2">
+                <label className="text-xs text-gray-400 mb-1 block">父级标签</label>
+                <select
+                  value={selectedParentId || ''}
+                  onChange={e => setSelectedParentId(e.target.value || null)}
+                  className="input text-sm w-full"
+                >
+                  <option value="">无（根级别）</option>
+                  {tags.map(tag => (
+                    <option key={tag.id} value={tag.id}>
+                      {tag.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
               <div className="flex flex-wrap gap-1 mb-2">
                 {TAG_COLORS.map(color => (
                   <button
@@ -239,10 +287,14 @@ export default function Sidebar() {
               </div>
               <div className="flex gap-2">
                 <button onClick={handleAddTag} className="btn btn-primary flex-1 text-xs py-1">
-                  添加
+                  {selectedParentId ? '添加子标签' : '添加标签'}
                 </button>
                 <button
-                  onClick={() => setShowAddTag(false)}
+                  onClick={() => {
+                    setShowAddTag(false)
+                    setSelectedParentId(null)
+                    setContextTagId(null)
+                  }}
                   className="btn btn-secondary text-xs py-1"
                 >
                   取消
@@ -275,11 +327,8 @@ export default function Sidebar() {
               <div
                 key={item.assetId}
                 className="flex items-center gap-2 px-3 py-2 cursor-pointer text-sm hover:bg-dark-700 rounded-md transition-colors"
-                onClick={() => {
-                  useStore.getState().setPreviewAsset(asset.id)
-                  if (isElectron()) {
-                    getElectronAPI().assets.getById(asset.id)
-                  }
+                onClick={async () => {
+                  await useStore.getState().setPreviewAsset(asset.id)
                 }}
               >
                 <img

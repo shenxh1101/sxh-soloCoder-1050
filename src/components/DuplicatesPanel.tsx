@@ -73,6 +73,7 @@ export default function DuplicatesPanel() {
     try {
       await deleteAssets(assetIds, true)
       setSelectedForDelete(new Set())
+      await loadData()
       showToast(`成功删除 ${assetIds.length} 张重复图片`, 'success')
     } catch (error: any) {
       showToast(error.message || '删除失败', 'error')
@@ -98,15 +99,25 @@ export default function DuplicatesPanel() {
 
     if (result.success) {
       showToast(`成功导出 ${result.count} 张图片`, 'success')
+      await loadData()
     } else {
       showToast(`导出失败: ${result.errors[0]}`, 'error')
     }
   }
 
-  const totalDuplicates = duplicateGroups.reduce((sum, g) => sum + g.images.length, 0)
-  const totalWasted = duplicateGroups.reduce((sum, group) => {
+  const validDuplicateGroups = duplicateGroups.filter(g => {
+    const validImages = g.images.filter(id => assets.some(a => a.id === id))
+    return validImages.length >= 2
+  })
+
+  const totalDuplicates = validDuplicateGroups.reduce((sum, g) => {
+    const validImages = g.images.filter(id => assets.some(a => a.id === id))
+    return sum + validImages.length
+  }, 0)
+  const totalWasted = validDuplicateGroups.reduce((sum, group) => {
     const sizes = group.images
       .map(id => assets.find(a => a.id === id)?.fileSize || 0)
+      .filter(size => size > 0)
       .sort((a, b) => b - a)
     return sum + sizes.slice(1).reduce((s, size) => s + size, 0)
   }, 0)
@@ -116,10 +127,10 @@ export default function DuplicatesPanel() {
       <div className="h-14 border-b border-dark-700 flex items-center px-4 gap-4 bg-dark-800">
         <h2 className="text-white font-medium">重复检查</h2>
         <div className="flex-1" />
-        {duplicateGroups.length > 0 && (
+        {validDuplicateGroups.length > 0 && (
           <>
             <div className="text-sm text-gray-400">
-              发现 <span className="text-yellow-400 font-medium">{duplicateGroups.length}</span> 组重复
+              发现 <span className="text-yellow-400 font-medium">{validDuplicateGroups.length}</span> 组重复
               <span className="mx-2">|</span>
               共 <span className="text-white">{totalDuplicates}</span> 张图片
               <span className="mx-2">|</span>
@@ -180,7 +191,7 @@ export default function DuplicatesPanel() {
             <p>正在分析图片相似度...</p>
             <p className="text-xs mt-2">这可能需要一些时间，具体取决于图片数量</p>
           </div>
-        ) : duplicateGroups.length === 0 ? (
+        ) : validDuplicateGroups.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center text-gray-500">
             <span className="text-6xl mb-4">🔍</span>
             <p className="text-lg mb-2">暂无重复图片</p>
@@ -191,7 +202,7 @@ export default function DuplicatesPanel() {
           </div>
         ) : (
           <div className="space-y-4">
-            {duplicateGroups.map((group, groupIndex) => {
+            {validDuplicateGroups.map((group, groupIndex) => {
               const groupAssets = group.images
                 .map(id => assets.find(a => a.id === id))
                 .filter(Boolean)
@@ -207,7 +218,7 @@ export default function DuplicatesPanel() {
                         {group.similarity}% 相似
                       </span>
                       <span className="text-xs text-gray-400">
-                        {group.images.length} 张图片
+                        {groupAssets.length} 张图片
                       </span>
                     </div>
                     <div className="flex items-center gap-2">

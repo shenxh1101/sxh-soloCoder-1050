@@ -14,7 +14,8 @@ export default function LibraryView() {
     selectedAssetIds: selIds,
     isImporting,
     isLoading,
-    showToast
+    showToast,
+    loadData
   } = useStore()
 
   const [showFilters, setShowFilters] = useState(true)
@@ -46,6 +47,7 @@ export default function LibraryView() {
 
     if (result.success) {
       showToast(`成功导出 ${result.count} 张图片`, 'success')
+      await loadData()
     } else {
       showToast(`导出失败: ${result.errors[0]}`, 'error')
     }

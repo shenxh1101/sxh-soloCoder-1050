@@ -284,7 +284,15 @@ export const useStore = create<AppState>((set, get) => ({
     set({ selectedAssetIds: [] })
   },
 
-  setPreviewAsset: (id: string | null) => {
+  setPreviewAsset: async (id: string | null) => {
+    if (id && isElectron()) {
+      try {
+        await window.electronAPI.assets.getById(id)
+        await get().loadRecent()
+      } catch (e) {
+        console.error('Failed to update recent on preview:', e)
+      }
+    }
     set({ previewAssetId: id })
   },
 

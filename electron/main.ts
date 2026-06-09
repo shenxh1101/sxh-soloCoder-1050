@@ -33,10 +33,11 @@ let mainWindow: BrowserWindow | null = null
 let db: Database
 
 const isDev = process.env.NODE_ENV === 'development'
-const electronDir = path.join(__dirname, 'electron')
-const distDir = path.join(__dirname, 'dist-electron')
 
 function createWindow() {
+  const preloadPath = path.join(__dirname, 'preload.js')
+  const distDir = path.join(__dirname, '..', '..', 'dist')
+  
   mainWindow = new BrowserWindow({
     width: 1400,
     height: 900,
@@ -44,20 +45,24 @@ function createWindow() {
     minHeight: 600,
     backgroundColor: '#0f172a',
     webPreferences: {
-      preload: path.join(distDir, 'preload.js'),
+      preload: preloadPath,
       contextIsolation: true,
       nodeIntegration: false,
-      webSecurity: true
+      webSecurity: false
     },
     frame: true,
     show: false
   })
 
+  console.log('Preload script path:', preloadPath)
+  console.log('Preload script exists:', fs.existsSync(preloadPath))
+  console.log('__dirname:', __dirname)
+
   if (isDev) {
     mainWindow.loadURL('http://localhost:5173')
     mainWindow.webContents.openDevTools()
   } else {
-    mainWindow.loadFile(path.join(__dirname, 'dist/index.html'))
+    mainWindow.loadFile(path.join(distDir, 'index.html'))
   }
 
   mainWindow.on('ready-to-show', () => {
@@ -309,6 +314,10 @@ ipcMain.handle('settings:update', async (_, settings: AppSettings) => {
 
 ipcMain.handle('file:open', async (_, filePath: string) => {
   try {
+    const asset = db.getAllAssets().find(a => a.filePath === filePath)
+    if (asset) {
+      db.updateLastUsed(asset.id)
+    }
     shell.openPath(filePath)
     return true
   } catch {
@@ -318,6 +327,10 @@ ipcMain.handle('file:open', async (_, filePath: string) => {
 
 ipcMain.handle('file:showInFolder', async (_, filePath: string) => {
   try {
+    const asset = db.getAllAssets().find(a => a.filePath === filePath)
+    if (asset) {
+      db.updateLastUsed(asset.id)
+    }
     shell.showItemInFolder(filePath)
     return true
   } catch {

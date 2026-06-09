@@ -8,7 +8,8 @@ export default function BatchPanel() {
     assets,
     setShowBatchPanel,
     showToast,
-    refreshAssets
+    refreshAssets,
+    loadData
   } = useStore()
 
   const [activeTab, setActiveTab] = useState<'rename' | 'compress' | 'convert'>('rename')
@@ -78,7 +79,7 @@ export default function BatchPanel() {
         showToast('重命名失败', 'error')
       }
 
-      await refreshAssets()
+      await loadData()
     } catch (error: any) {
       showToast(error.message || '重命名失败', 'error')
     } finally {
